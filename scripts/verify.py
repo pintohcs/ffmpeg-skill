@@ -112,8 +112,13 @@ def step(name: str, argv: List[str], timeout: float) -> Dict:
         if not ok:
             r.update(kind="verification", reason="hdr_lost", message=r["error"])
         return r
+    # --overwrite on verify.py governs its steps' outputs too, as child_args() does for the tools
+    # that run their stages through run_tool(); without it a second run into the same --out
+    # failed every step on the first run's files. (--dry-run is ignored here and each step has
+    # its own --timeout, so child_args() itself does not fit.)
+    extra = ["--overwrite"] if STATE.overwrite else []
     try:
-        proc = subprocess.run([sys.executable, str(HERE / argv[0])] + argv[1:] + ["--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        proc = subprocess.run([sys.executable, str(HERE / argv[0])] + argv[1:] + extra + ["--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True, encoding="utf-8", errors="replace", timeout=timeout or None)
     except subprocess.TimeoutExpired:
         msg = f"timeout after {timeout:.0f}s"

@@ -1054,6 +1054,7 @@ class AnalysisTests(MediaFixtures):
         self.assertTrue(any("fontfile=" in c for c in data["commands"]), data["commands"])
 
         scenes_sheet = OUT / "fontfile_scenes.png"
+        scenes_sheet.unlink(missing_ok=True)  # OUT is kept between runs; this call gives no --overwrite
         proc = subprocess.run([sys.executable, str(SCRIPTS / "scenes.py"), str(self.src), "--sheet", str(scenes_sheet), "--json"],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -1132,6 +1133,29 @@ class AnalysisTests(MediaFixtures):
         self.assertEqual(len(cut_files), 2, f"expected two distinct 'cut' outputs, one per same-named source file, got {cut_files}")
         cap_files = sorted(p.name for p in out.glob("clip*_cap.mp4"))
         self.assertEqual(len(cap_files), 2, f"expected two distinct 'caption' outputs, got {cap_files}")
+
+    def test_verify_overwrite_reaches_its_steps_on_a_second_run_into_the_same_out(self):
+        """verify.py took --overwrite (add_common) but ran its steps with its own subprocess call,
+        not run_tool(), so the flag never reached them: a second --keep run into the same --out
+        failed every step on the first run's files, --overwrite or not. With the flag the second
+        run passes; without it each step still refuses the existing file (output_exists), which is
+        the decided behaviour, so the flag is what makes the difference."""
+        folder = OUT / "verify_rerun"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir()
+        (folder / "clip.mp4").write_bytes(Path(self.src).read_bytes())
+        out = OUT / "verify_rerun_out"
+        shutil.rmtree(out, ignore_errors=True)
+        argv = (sys.executable, SCRIPTS / "verify.py", folder, "--quick", "--keep", "--out", out, "--json")
+        first = json.loads(sh(*argv).stdout)
+        self.assertTrue(all(s["ok"] for f in first["files"] for s in f["steps"]), first)
+        self.assertTrue(list(out.glob("clip*_cut.mp4")), "the first run keeps its step outputs")
+        again = json.loads(sh(*argv, "--overwrite").stdout)
+        self.assertTrue(all(s["ok"] for f in again["files"] for s in f["steps"]), again)
+        refused = json.loads(sh(*argv, expect_fail=True).stdout)
+        failed = [s for f in refused["files"] for s in f["steps"] if not s["ok"]]
+        self.assertTrue(failed, refused)
+        self.assertTrue(all(s.get("reason") == "output_exists" for s in failed), failed)
 
     def test_verify_full_plan_hdr_surround_broken_file_and_timeout(self):
         """verify.py's non---quick plan (overlay, look sheet, probe --analyze, loudness, silence,

@@ -200,14 +200,16 @@ def _is_faststart(path) -> bool:
 
 
 def script(name, *args, **kw):
-    # Every media test shares one OUT directory and many reuse a name (cap_mux.mp4 is written by
-    # three tests), so since 2.0 refuses an existing output the helper gives the consent. What the
-    # refusal itself does is pinned by test_contract.py's own helper, which never adds the flag.
-    # render.py and batch.py name their outputs in the project / recipe file, not with -o.
-    # caption.py's --write-srt/--write-ass sidecars are outputs too since 2.2.4.
-    names_output = ("-o" in args or "--output" in args or "--write-srt" in args or "--write-ass" in args
-                    or name in ("render.py", "batch.py"))
-    if names_output and "--overwrite" not in args and "--help" not in args:
+    # Every media test shares one OUT directory, many reuse a name (cap_mux.mp4 is written by
+    # three tests), and OUT is kept between runs (run_parallel.py's tests/out/<module>_N, and the
+    # fixtures are reused from it), so since 2.0 refuses an existing output the helper gives the
+    # consent on every call. It used to add the flag only when it saw -o/--output/--write-srt/
+    # --write-ass, which missed the other ways a tool names an output (--edl, --sheet, --report,
+    # --out, a default path beside the input) and failed those tests on a second run. What the
+    # refusal itself does is pinned by raw()/sh() calls and test_contract.py's own helper, which
+    # never add the flag. Every public tool takes --overwrite through add_common(); the private
+    # _*.py modules (_contract.py, run here for `contract --json`) do not, and write no output.
+    if not name.startswith("_") and "--overwrite" not in args and "--help" not in args:
         args = args + ("--overwrite",)
     return sh(sys.executable, SCRIPTS / name, *args, **kw)
 

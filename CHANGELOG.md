@@ -4,7 +4,20 @@
 
 ## Unreleased
 
-(nothing yet)
+### Fixed
+
+- **`verify.py --overwrite` reaches its steps.** verify.py accepted `--overwrite` but ran each
+  step with its own subprocess call instead of `run_tool()`, so the flag never got to the tools
+  it runs: a second `--keep` run into the same `--out` failed every step on the first run's
+  files (`output_exists`) with `--overwrite` or without it. The steps now get `--overwrite` when
+  verify.py does; without it they still refuse the existing files.
+- **The test suite passes on a second run in the same checkout.** Twelve tests wrote a fixed
+  name in the kept `tests/out/<module>_N` folders without consent to replace it, or asserted that
+  a file their own last step creates was absent, so `npm test` passed once and failed on every
+  run after it (CI starts empty and never saw it). `script()` in `tests/_fixtures.py` now gives
+  `--overwrite` on every call (it looked only for `-o`/`--output`/`--write-srt`/`--write-ass`,
+  missing `--edl`, `--sheet`, `--report`, `--out` and a default path beside the input), and the
+  six tests that call a tool directly remove their own output first.
 
 ## 3.8.4
 

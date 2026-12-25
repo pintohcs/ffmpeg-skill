@@ -64,7 +64,10 @@ not the full list. To rebuild the list: the review comments of this repository, 
     #368, #383, #412, #427, #430, #434.) It checks the wiring or the documented bound, not a
     proxy. Expected values are computed per item. There is a test that forces the failure path.
     It skips where the platform cannot run it (Windows, no ffprobe, no `drawtext`) and keeps its
-    fixtures inside `OUT`.
+    fixtures inside `OUT`. It passes on a second run over the same `OUT`, which is kept between
+    runs: a direct tool call removes its own output first or gives `--overwrite`, and a file it
+    asserts absent is removed before the step that must not create it (twelve tests failed only
+    on reruns before this was checked).
 13. **With several inputs, is each one's own fact used?** (about 10: #412, #413, #416.) A hint, a
     timecode, a duration or a guard built from the first input is wrong for the second.
 14. **Is the capability checked before the path that needs it, and declared?** (about 10: #387,
