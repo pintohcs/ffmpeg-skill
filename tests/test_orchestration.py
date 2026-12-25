@@ -930,6 +930,9 @@ class OrchestrationTests(MediaFixtures):
         )
         src = str(OUT / "source.mp4")
         plan = OUT / "ctx_plan.json"
+        # OUT is kept between runs: a plan left by the last one is an existing file on this argv,
+        # which the plan guard reads as an input of the run and refuses
+        plan.unlink(missing_ok=True)
         sh(sys.executable, "-c", code, "emit", src, plan)
         doc = json.loads(plan.read_text(encoding="utf-8"))
         self.assertEqual(len(doc["commands"]), 1, doc)
@@ -1333,6 +1336,8 @@ class OrchestrationTests(MediaFixtures):
     # ---------------------------------------------------------------- v0.7: MCP server / batch / ASR bridge
     def test_mcp_server_stdio(self):
         server = ROOT / "mcp" / "server.py"
+        for name in ("mcp_cut.mp4", "mcp_cut2.mp4"):  # OUT is kept between runs; the cuts give no overwrite
+            (OUT / name).unlink(missing_ok=True)
         reqs = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -1639,6 +1644,8 @@ class OrchestrationTests(MediaFixtures):
         in the cache where a later run would be served it as a finished stage."""
         cdir = OUT / "rcache_fail"
         shutil.rmtree(cdir, ignore_errors=True)
+        # the last step below renders this output; a run over a kept OUT starts with it present
+        (OUT / "cache_fail_out.mp4").unlink(missing_ok=True)
         proj = self._cache_project("cache_fail")
         r = script("render.py", proj, "--cache", cdir, "--timeout", "0.05", "--json", expect_fail=True)
         self.assertEqual(json.loads(r.stdout)["error"]["kind"], "timeout")
