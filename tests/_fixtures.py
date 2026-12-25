@@ -207,8 +207,9 @@ def script(name, *args, **kw):
     # --write-ass, which missed the other ways a tool names an output (--edl, --sheet, --report,
     # --out, a default path beside the input) and failed those tests on a second run. What the
     # refusal itself does is pinned by raw()/sh() calls and test_contract.py's own helper, which
-    # never add the flag. Every public tool takes --overwrite through add_common().
-    if "--overwrite" not in args and "--help" not in args:
+    # never add the flag. Every public tool takes --overwrite through add_common(); the private
+    # _*.py modules (_contract.py, run here for `contract --json`) do not, and write no output.
+    if not name.startswith("_") and "--overwrite" not in args and "--help" not in args:
         args = args + ("--overwrite",)
     return sh(sys.executable, SCRIPTS / name, *args, **kw)
 
